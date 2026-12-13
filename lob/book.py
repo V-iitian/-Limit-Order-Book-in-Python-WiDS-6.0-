@@ -15,7 +15,23 @@ from .events import (Ack, CancelAck, Filled, ModifyAck, Partial, Reject,  # noqa
 from .types import (DepthLevel, MarketDepth, Order, OrderType, RestingOrder,  # noqa: F401
                     Side, STPMode, TopOfBook)
 
+import bisect 
+# just for reference from the .type python file 
+# # class Order:
+#     id: int
+#     side: Side
+#     price: int          # ignored for market orders
+#     qty: int
+#     ts: int
+#     type: OrderType = OrderType.LIMIT
+#     symbol: str = ""
+#     trader_id: int = 0  # 0 = no trader, STP never fires
 
+# class OrderType(Enum):
+#     LIMIT = "LIMIT"    # rests if not filled
+#     MARKET = "MARKET"  # sweeps at any price, never rests
+#     IOC = "IOC"        # fill what you can, kill the rest
+#     FOK = "FOK"        # all or nothing
 class Book:
     def __init__(self, stp: STPMode = STPMode.NONE) -> None:
         self.stp = stp
@@ -24,8 +40,26 @@ class Book:
         #   - How do you keep FIFO order inside one price level?
         #   - How do you cancel an order by id without scanning the whole book?
         # Think about the complexity of every operation before you start typing.
+        """
+        so basically my plan is to make two dictionaries Outer one which will keep based on prices and then an inner dictionary indexed on Order_id 
+        """
 
+        """
+        then creating two list which will keep prices for both bids and Ask in a sorted manner
+        """
+        self.bids:dict[int,dict[int,Order]] # [Order.price,[order.id,Order]]
+        self.asks:dict[int,dict[int,Order]] # [Order.price,[order.id,Order]]
+        self.bids ={}
+        self.asks = {}
+        self.bids_prices = []
+        self.asks_prices = []
+        self.Order_dict :dict[int,Order]={} # [Order_id,Order]
     # ------------------------------------------------------------------ Tier 1
+    def side(self,order):
+        if order.side == Side.BUY:
+            return (self.asks,self.asks_prices)
+        else :
+            return (self.bids,self.bids_prices)
     def submit(self, order: Order, sink) -> None:
         """Process a new order. Limit and Market for Tier 1; IOC/FOK in Tier 2.
 
@@ -42,7 +76,29 @@ class Book:
              else LIMIT: rest the remainder, and if it traded at all emit Partial(id, remaining)
                   MARKET/IOC: if it traded at all emit Partial(id, remaining), then CancelAck(id)
         """
-        raise NotImplementedError("Tier 1: submit")
+        if Order.type!=OrderType.MARKET and order.price<=0:
+            Reject("Invalid Price")
+            return
+        if order.qty<=0:
+            Reject("Invalid Quantity")
+            return
+        if order.id in self.Order_dict:
+            Reject("duplicate order id")
+            return
+        # tier 2 not implementing now 
+        if order.type == OrderType.FOK:
+            pass
+
+        Ack(Order.id)
+        order_book,price_book = self.side(order)
+        for price in price_book:
+            itr = next(itera)
+
+
+
+
+
+        # raise NotImplementedError("Tier 1: submit")
 
     def cancel(self, order_id: int, sink) -> None:
         """Remove a resting order. CancelAck(id), or Reject(id, "order not found")."""
