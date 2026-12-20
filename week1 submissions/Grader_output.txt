@@ -1,0 +1,6 @@
+PASS  t1_basic                           limit/market, FIFO, sweep, cancel, rejects, 2 symbols
+PASS  t1_fuzz_s1                         400 random limit/market/cancel
+PASS  t1_fuzz_s2                         2 symbols
+
+Tier 1  core book                        3/3  done
+TOTAL 3/3
