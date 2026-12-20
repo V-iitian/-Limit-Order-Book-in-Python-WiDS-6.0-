@@ -145,22 +145,22 @@ class Book:
                 if order.qty==0: break
             for price in removeed_prices:
                 price_book.remove(price)
-        if order.qty!=0:
-            if order.type==OrderType.MARKET:
-                if order.qty!=st_order_qty:sink.on_event(Partial(order.id,order.qty))
-                sink.on_event(CancelAck(order.id))
-            elif order.type == OrderType.LIMIT:
-                if order.qty!=st_order_qty : sink.on_event(Partial(order.id,order.qty))
-                if order.side==Side.BUY:
-                    if order.price not in self.bids_prices:
-                        bisect.insort(self.bids_prices, order.price, key=lambda x: -x)
-                    self.bids[order.price][order.id] = order
-                    self.Order_dict[order.id]  = order 
-                else:
-                    if order.price not in self.asks_prices:
-                        bisect.insort(self.asks_prices,order.price)
-                    self.asks[order.price][order.id] = order
-                    self.Order_dict[order.id]  = order 
+            if order.qty!=0:
+                if order.type==OrderType.MARKET:
+                    if order.qty!=st_order_qty:sink.on_event(Partial(order.id,order.qty))
+                    sink.on_event(CancelAck(order.id))
+                elif order.type == OrderType.LIMIT:
+                    if order.qty!=st_order_qty : sink.on_event(Partial(order.id,order.qty))
+                    if order.side==Side.BUY:
+                        if order.price not in self.bids_prices:
+                            bisect.insort(self.bids_prices, order.price, key=lambda x: -x)
+                        self.bids[order.price][order.id] = order
+                        self.Order_dict[order.id]  = order 
+                    else:
+                        if order.price not in self.asks_prices:
+                            bisect.insort(self.asks_prices,order.price)
+                        self.asks[order.price][order.id] = order
+                        self.Order_dict[order.id]  = order 
 
         # raise NotImplementedError("Tier 1: submit")
 
