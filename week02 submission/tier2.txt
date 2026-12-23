@@ -1,0 +1,7 @@
+PASS  t2_fuzz_s3                         all types + modify
+PASS  t2_fuzz_s4                         all types + modify, 2 symbols
+PASS  t2_ioc_fok                         IOC partials, FOK all-or-nothing
+PASS  t2_modify                          modify loses priority, passive reprice
+
+Tier 2  IOC / FOK / modify               4/4  done
+TOTAL 4/4
