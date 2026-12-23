@@ -100,6 +100,30 @@ class Tier2(unittest.TestCase):
         ev = run(b, mk(3, Side.SELL, 100, 5))
         self.assertEqual(ev[1].resting_id, 2)
 
+    #IOC with not enough liquidity, or with none at all
+    def test_IOC_with_not_enough_liquidity(self):
+        b = Book()
+        run(b,mk(1,Side.SELL,100,5))
+        run(b,mk(2,Side.SELL,102,7))
+        s = VectorSink()
+        order = mk(3,Side.BUY,103,15,OrderType.IOC)
+        b.submit(order,s)
+        #ACK, TRADE(s), resting FILLED, PARTIAL, CANCEL_AC
+        self.assertEqual(s.events,[Ack(3),Trade(3,1,100,5,order.ts),Filled(1),Trade
+        (3,2,102,7,order.ts),Filled(2),Partial(3,3),CancelAck(3)])
+
+    def test_with_price_croosovers(self):
+        b = Book()
+        #order_id: int, new_price: int, new_qty: int, sink
+        run(b,mk(1,Side.SELL,100,5))
+        run(b,mk(2,Side.BUY,99,10))
+        run(b,mk(3,Side.SELL,100,10))
+        s = VectorSink()
+        b.modify(1,98,5,s)
+        self.assertEqual(s.events,[ModifyAck(1,98,5)])
+        self.assertEqual(list(b.asks.keys()),[100, 98])
+ 
+
 
 if __name__ == "__main__":
     unittest.main()
