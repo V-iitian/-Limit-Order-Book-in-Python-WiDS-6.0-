@@ -9,7 +9,7 @@ I will do the **B option** (Does order-flow imbalance (OFI) add anything beyond 
 ## Design changes in the book.py from week 01 
 
 1. First I made changes to my data structures of week 01 as i wrote in design.md of first week in the what i can do better. 
-I used sorted dict [keys were prices and values were total qty for that price] instead of list and bisect for storing prices of bids and asks in the required order. // final time complexity of each function is written in week1 folder
+I used sorted dict [keys were prices and values were total qty for that price] instead of list and bisect for storing prices of bids and asks in the required order.
 
 2. I implemented IOC and FOK and that's was not a big deal after changing sorted list to sorted dict and modified was easy because of self.order_dict (more details are given below)
 
