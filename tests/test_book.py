@@ -122,8 +122,6 @@ class Tier2(unittest.TestCase):
         b.modify(1,98,5,s)
         self.assertEqual(s.events,[ModifyAck(1,98,5)])
         self.assertEqual(list(b.asks.keys()),[100, 98])
- 
-
 
 if __name__ == "__main__":
     unittest.main()

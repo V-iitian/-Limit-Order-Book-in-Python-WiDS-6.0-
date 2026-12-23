@@ -4,4 +4,9 @@ This contains three files apart from this and the file book.py is in the lob fol
 
 1. **design.md** :- It answers all the question whose answer were asked to submit for week 02 
 
-2. **tier.txt** and 3. **tier2.txt** contains the output when I ran the given two commands for testcase verification 
+2. **tier1.txt** contains output of tier1 3 tests
+
+3. **tier2.txt** contains output of tier2 4 tests 
+
+4. **unit_test_output.txt** contains output of custom testcases containing both given and my 2 testcases.
+

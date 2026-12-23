@@ -1,0 +1,16 @@
+test_cancel_and_rejects (test_book.Tier1.test_cancel_and_rejects) ... ok
+test_depth_aggregates (test_book.Tier1.test_depth_aggregates) ... ok
+test_fifo_within_level (test_book.Tier1.test_fifo_within_level) ... ok
+test_market_never_rests (test_book.Tier1.test_market_never_rests) ... ok
+test_partial_then_rest (test_book.Tier1.test_partial_then_rest) ... ok
+test_rest_and_top (test_book.Tier1.test_rest_and_top) ... ok
+test_trade_at_resting_price (test_book.Tier1.test_trade_at_resting_price) ... ok
+test_IOC_with_not_enough_liquidity (test_book.Tier2.test_IOC_with_not_enough_liquidity) ... ok
+test_fok_all_or_nothing (test_book.Tier2.test_fok_all_or_nothing) ... ok
+test_modify_loses_priority_and_is_passive (test_book.Tier2.test_modify_loses_priority_and_is_passive) ... ok
+test_with_price_croosovers (test_book.Tier2.test_with_price_croosovers) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.002s
+
+OK
