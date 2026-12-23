@@ -15,7 +15,8 @@ from .events import (Ack, CancelAck, Filled, ModifyAck, Partial, Reject,  # noqa
 from .types import (DepthLevel, MarketDepth, Order, OrderType, RestingOrder,  # noqa: F401
                     Side, STPMode, TopOfBook)
 from collections import defaultdict
-import bisect 
+import bisect
+from sortedcontainers import SortedDict
 # just for reference from the .type python file 
 # # class Order:
 #     id: int
@@ -51,8 +52,8 @@ class Book:
         self.asks:dict[int,dict[int,Order]] # [Order.price,[order.id,Order]]
         self.bids =defaultdict(dict)
         self.asks = defaultdict(dict)
-        self.bids_prices = [] # needed a descending sorted list 
-        self.asks_prices = [] # needed a ascending sorted list
+        self.bids_prices = SortedDict(lambda x: -x) # needed a descending sorted list 
+        self.asks_prices = SortedDict() # needed a ascending sorted list
         self.Order_dict :dict[int,Order]={} # [Order_id,Order]
     # ------------------------------------------------------------------ Tier 1
     def side(self,order):
@@ -90,27 +91,32 @@ class Book:
         elif order.type == OrderType.FOK:
             pass
 
-        else : sink.on_event(Ack(order.id))
+        else: sink.on_event(Ack(order.id))
         order_book,price_book = self.side(order)
         # since dict are FIFO
+
         st_order_qty = order.qty
         if not price_book:
             if order.type==OrderType.MARKET:sink.on_event(CancelAck(order.id))
             elif order.type==OrderType.LIMIT:
                 if order.side==Side.BUY:
                     if order.price not in self.bids_prices:
-                        bisect.insort(self.bids_prices, order.price, key=lambda x: -x)
+                        self.bids_prices[order.price] = order.qty
+                    else: self.bids_prices[order.price]+=order.qty
                     self.bids[order.price][order.id] = order
                     self.Order_dict[order.id]  = order 
                 else:
                     if order.price not in self.asks_prices:
-                        bisect.insort(self.asks_prices,order.price)
+                        self.asks_prices[order.price]=order.qty
+                    else: self.asks_prices[order.price]+=order.qty
                     self.asks[order.price][order.id] = order
                     self.Order_dict[order.id]  = order 
+            elif order.type == OrderType.IOC:
+                sink.on_event(CancelAck(order.id))
         else:
             removeed_prices = []
             for price in price_book :
-                if order.type==OrderType.LIMIT:
+                if order.type==OrderType.LIMIT or order.type==OrderType.IOC:
                     if order.side==Side.BUY:
                         if price>order.price: break
                     if order.side==Side.SELL:
@@ -121,6 +127,7 @@ class Book:
                         sink.on_event(Trade(order.id,Order_.id,Order_.price,Order_.qty,order.ts))
                         sink.on_event(Filled(Order_.id))
                         order.qty-=Order_.qty
+                        price_book[Order_.price]-=Order_.qty
                         del order_book[price][order_id]
                         if not order_book[price]:
                             del order_book[price]
@@ -131,6 +138,7 @@ class Book:
                         if Order_.qty == order.qty :
                             sink.on_event(Filled(order_id))
                             order.qty = 0
+                            price_book[Order_.price]-=order.qty
                             del order_book[price][order_id]
                             if not order_book[price]:
                                 del order_book[price]
@@ -139,12 +147,13 @@ class Book:
                         else: 
                             Order_.qty -=order.qty
                             order.qty=0
+                            price_book[Order_.price]-=order.qty
                             # sink.on_event(Partial(order_id,Order_.qty))
                         sink.on_event(Filled(order.id))
                     if order.qty==0: break 
                 if order.qty==0: break
             for price in removeed_prices:
-                price_book.remove(price)
+                del price_book[price]
             if order.qty!=0:
                 if order.type==OrderType.MARKET:
                     if order.qty!=st_order_qty:sink.on_event(Partial(order.id,order.qty))
@@ -153,14 +162,22 @@ class Book:
                     if order.qty!=st_order_qty : sink.on_event(Partial(order.id,order.qty))
                     if order.side==Side.BUY:
                         if order.price not in self.bids_prices:
-                            bisect.insort(self.bids_prices, order.price, key=lambda x: -x)
+                            self.bids_prices[order.price]=order.qty
+                        else: self.bids_prices[order.price]+=order.qty
                         self.bids[order.price][order.id] = order
                         self.Order_dict[order.id]  = order 
                     else:
                         if order.price not in self.asks_prices:
-                            bisect.insort(self.asks_prices,order.price)
+                            self.asks_prices[order.price]=order.qty
+                        else: self.asks_prices[order.price]+=order.qty
                         self.asks[order.price][order.id] = order
                         self.Order_dict[order.id]  = order 
+                elif order.type== OrderType.IOC:
+                    if order.qty!=st_order_qty :
+                        sink.on_event(Partial(order.id,order.qty))
+                        sink.on_event(CancelAck(order.id))
+                    else:
+                        sink.on_event(CancelAck(order.id))
 
         # raise NotImplementedError("Tier 1: submit")
 
@@ -175,16 +192,18 @@ class Book:
             del self.Order_dict[order_id]
             if order_side == Side.BUY:
                 del self.bids[price][order_id]
+                self.bids_prices[price]-=order.qty
                 sink.on_event(CancelAck(order_id))
                 if not self.bids[price]:
                     del self.bids[price]
-                    self.bids_prices.remove(price)
+                    del self.bids_prices[price]
             else:
                 del self.asks[price][order_id]
+                self.asks_prices[price]-=order.qty
                 sink.on_event(CancelAck(order_id))
                 if not self.asks[price]:
                     del self.asks[price]
-                    self.asks_prices.remove(price)
+                    del self.asks_prices[price]
             
 
         # raise NotImplementedError("Tier 1: cancel")
@@ -192,10 +211,10 @@ class Book:
     def top(self) -> TopOfBook:
         """Best bid/ask prices and the TOTAL resting qty at each best price."""
         Top = TopOfBook()
-        Top.best_bid = self.bids_prices[0] if len(self.bids_prices)!=0 else None
-        Top.best_ask = self.asks_prices[0] if len(self.asks_prices)!=0 else None
-        Top.bid_qty = sum(v.qty for v in self.bids[Top.best_bid].values())
-        Top.ask_qty = sum(v.qty for v in self.asks[Top.best_ask].values())
+        Top.best_bid = self.bids_prices.peekitem(0)[0] if self.bids_prices else None
+        Top.best_ask = self.asks_prices.peekitem(0)[0] if self.asks_prices else None
+        Top.bid_qty = self.bids_prices[Top.best_bid]
+        Top.ask_qty = self.asks_prices[Top.best_ask]
         return Top
         # raise NotImplementedError("Tier 1: top")
 
@@ -237,7 +256,7 @@ class Book:
         Check order: not found -> Reject("order not found"); new_qty <= 0 ->
         Reject("invalid quantity"); new_price <= 0 -> Reject("invalid price").
         On success emit ModifyAck(id, new_price, new_qty). No other events."""
-        raise NotImplementedError("Tier 2: modify")
+        # raise NotImplementedError("Tier 2: modify")
 
     # ------------------------------------------------------------------ Optional Cancel Newest
     # When a nonzero incoming trader ID equals an eligible resting trader ID,
